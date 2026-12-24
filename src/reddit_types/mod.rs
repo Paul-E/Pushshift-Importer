@@ -21,7 +21,9 @@ pub(crate) enum SubredditType {
 #[derive(Debug, Clone)]
 pub struct ParentId {
     pub parent_type: Option<u8>,
+    #[expect(clippy::struct_field_names)]
     pub parent_id: String,
+    #[expect(clippy::struct_field_names)]
     pub decoded_parent_id: i64,
 }
 

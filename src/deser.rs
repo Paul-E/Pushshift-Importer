@@ -13,6 +13,7 @@ where
             } else if let Some(time) = val.as_u64() {
                 time.try_into().map_err(serde::de::Error::custom)
             } else if let Some(time) = val.as_f64() {
+                #[expect(clippy::cast_possible_truncation)]
                 Ok(time.round() as i64)
             } else {
                 Err(serde::de::Error::custom(format!(
@@ -40,6 +41,7 @@ where
             } else if let Some(time) = val.as_u64() {
                 Ok(Some(time.try_into().map_err(serde::de::Error::custom)?))
             } else if let Some(time) = val.as_f64() {
+                #[expect(clippy::cast_possible_truncation)]
                 Ok(Some(time.round() as i64))
             } else {
                 Err(serde::de::Error::custom(format!(
@@ -51,8 +53,7 @@ where
             let ret: i64 = val.parse().map_err(serde::de::Error::custom)?;
             Ok(Some(ret))
         }
-        Value::Null => Ok(None),
-        Value::Bool(_) => Ok(None),
+        Value::Null | Value::Bool(_) => Ok(None),
         _ => Err(serde::de::Error::custom("invalid timestamp value")),
     }
 }

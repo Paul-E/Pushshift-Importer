@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 #[serde_as]
 #[derive(Deserialize, Debug, Clone)]
+#[expect(clippy::struct_excessive_bools)]
 pub struct Submission {
     pub author: Option<String>,
     pub author_premium: Option<bool>,

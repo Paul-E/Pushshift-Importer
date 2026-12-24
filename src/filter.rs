@@ -38,11 +38,17 @@ impl Filter {
             _ => (),
         }
 
-        if Some(true) == self.min_date.map(|min_date| content.created() < min_date) {
+        if self
+            .min_date
+            .is_some_and(|min_date| content.created() < min_date)
+        {
             return false;
         }
 
-        if Some(true) == self.max_date.map(|max_date| max_date < content.created()) {
+        if self
+            .max_date
+            .is_some_and(|max_date| max_date < content.created())
+        {
             return false;
         }
 
@@ -51,15 +57,13 @@ impl Filter {
         }
         if content
             .author()
-            .map(|author| self.users.contains(author))
-            .unwrap_or_default()
+            .is_some_and(|author| self.users.contains(author))
         {
             return true;
         }
         if content
             .subreddit()
-            .map(|subreddit| self.subreddits.contains(subreddit))
-            .unwrap_or_default()
+            .is_some_and(|subreddit| self.subreddits.contains(subreddit))
         {
             return true;
         }
@@ -70,13 +74,11 @@ impl Filter {
         let users: HashSet<String> = cli
             .username
             .as_ref()
-            .map(|users| users.iter().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|users| users.iter().cloned().collect());
         let subreddits: HashSet<String> = cli
             .subreddit
             .as_ref()
-            .map(|subs| subs.iter().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|subs| subs.iter().cloned().collect());
         let min_score = cli
             .min_score
             .as_ref()
@@ -84,10 +86,10 @@ impl Filter {
         let max_score = cli.max_score;
         match (min_score, max_score) {
             (Some(min), Some(max)) if max < min => {
-                warn!("max-score < min-score, only posts with no score will be stored")
+                warn!("max-score < min-score, only posts with no score will be stored");
             }
             _ => (),
-        };
+        }
         let min_date = cli.min_datetime.as_ref().map(|min_date| {
             NaiveDateTime::parse_from_str(min_date, DATE_FORMAT)
                 .expect("expected valid date")
@@ -103,10 +105,10 @@ impl Filter {
 
         match (min_date, max_date) {
             (Some(min), Some(max)) if max < min => {
-                warn!("max-datetime < min-datetime, only posts with no date will be stored")
+                warn!("max-datetime < min-datetime, only posts with no date will be stored");
             }
             _ => (),
-        };
+        }
         Filter {
             users,
             subreddits,
@@ -155,11 +157,11 @@ mod tests {
     }
 
     fn set_subreddits(filter: &mut Filter, subreddits: &[&str]) {
-        filter.subreddits = subreddits.iter().map(|sub| sub.to_string()).collect();
+        filter.subreddits = subreddits.iter().map(ToString::to_string).collect();
     }
 
     fn set_authors(filter: &mut Filter, authors: &[&str]) {
-        filter.users = authors.iter().map(|sub| sub.to_string()).collect();
+        filter.users = authors.iter().map(ToString::to_string).collect();
     }
 
     #[test]

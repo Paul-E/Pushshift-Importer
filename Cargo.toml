@@ -32,3 +32,6 @@ strum = { version = "0.28", features = ["derive"] }
 [dependencies.rusqlite]
 version = "0.41"
 features = ["bundled", "uuid"]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

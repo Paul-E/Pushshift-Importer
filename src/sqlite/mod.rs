@@ -331,7 +331,7 @@ impl Drop for Sqlite {
             self.connection
                 .execute_batch("COMMIT")
                 .with_context(|| "Failed when dropping Sqlite struct")
-                .unwrap()
+                .unwrap();
         }
     }
 }
@@ -372,7 +372,7 @@ mod tests {
                 .connection
                 .query_row("SELECT COUNT(*) FROM comment", [], |row| row.get(0))?;
 
-        assert_eq!(count as usize, inserted_count);
+        assert_eq!(usize::try_from(count)?, inserted_count);
 
         // Verify specific comment data
         let first_line = comments.lines().next().unwrap();
@@ -415,7 +415,7 @@ mod tests {
                 .connection
                 .query_row("SELECT COUNT(*) FROM submission", [], |row| row.get(0))?;
 
-        assert_eq!(count as usize, inserted_count);
+        assert_eq!(usize::try_from(count)?, inserted_count);
 
         // Verify specific submission data
         let first_line = submissions.lines().next().unwrap();
@@ -552,7 +552,7 @@ mod tests {
         for i in 0..(BATCH_SIZE - 1) {
             let mut comment = base_comment.clone();
             // Create unique base36 IDs
-            comment.id = format!("{:x}", i + 1000000); // Convert to hex which is valid base36
+            comment.id = format!("{:x}", i + 1_000_000); // Convert to hex which is valid base36
             storage.insert_comment(comment)?;
         }
 
@@ -562,7 +562,7 @@ mod tests {
 
         // Insert one more to trigger batch flush
         let mut comment = base_comment.clone();
-        comment.id = format!("{:x}", 2000000);
+        comment.id = format!("{:x}", 2_000_000);
         storage.insert_comment(comment)?;
 
         // Buffer should be empty and transaction count should reflect the batch
@@ -576,7 +576,7 @@ mod tests {
             storage
                 .connection
                 .query_row("SELECT COUNT(*) FROM comment", [], |row| row.get(0))?;
-        assert_eq!(count as usize, BATCH_SIZE);
+        assert_eq!(usize::try_from(count)?, BATCH_SIZE);
 
         Ok(())
     }
@@ -609,7 +609,7 @@ mod tests {
             storage
                 .connection
                 .query_row("SELECT COUNT(*) FROM comment", [], |row| row.get(0))?;
-        assert_eq!(count as usize, insert_count);
+        assert_eq!(usize::try_from(count)?, insert_count);
 
         Ok(())
     }
@@ -680,8 +680,8 @@ mod tests {
                 .connection
                 .query_row("SELECT COUNT(*) FROM submission", [], |row| row.get(0))?;
 
-        assert_eq!(comment_db_count as usize, comment_count);
-        assert_eq!(submission_db_count as usize, submission_count);
+        assert_eq!(usize::try_from(comment_db_count)?, comment_count);
+        assert_eq!(usize::try_from(submission_db_count)?, submission_count);
 
         Ok(())
     }

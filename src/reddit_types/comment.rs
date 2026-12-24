@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 #[serde_as]
 #[derive(Deserialize, Debug, Clone)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Comment {
     pub author: String,
     pub body: String,

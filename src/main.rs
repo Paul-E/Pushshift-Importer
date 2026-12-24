@@ -105,11 +105,10 @@ fn main() {
 
     let cli = Cli::parse();
     let mut command = Cli::command();
-    if Some(false)
-        == cli
-            .comments
-            .as_ref()
-            .map(|comments_path| comments_path.exists() && comments_path.is_dir())
+    if cli
+        .comments
+        .as_ref()
+        .is_some_and(|comments_path| !(comments_path.exists() && comments_path.is_dir()))
     {
         command
             .error(
@@ -118,11 +117,10 @@ fn main() {
             )
             .exit();
     }
-    if Some(false)
-        == cli
-            .submissions
-            .as_ref()
-            .map(|submissions_path| submissions_path.exists() && submissions_path.is_dir())
+    if cli
+        .submissions
+        .as_ref()
+        .is_some_and(|submissions_path| !(submissions_path.exists() && submissions_path.is_dir()))
     {
         command
             .error(
@@ -137,16 +135,16 @@ fn main() {
     if let Some(comments_dir) = &cli.comments {
         let file_list = get_file_list(comments_dir);
         info!("Processing comments");
-        process::<_, Comment>(file_list, filter.clone(), &mut sqlite);
+        process::<_, Comment>(file_list, &filter, &mut sqlite);
     }
     if let Some(submissions_dir) = &cli.submissions {
         let file_list = get_file_list(submissions_dir);
         info!("Processing submissions");
-        process::<_, Submission>(file_list, filter, &mut sqlite);
+        process::<_, Submission>(file_list, &filter, &mut sqlite);
     }
 }
 
-fn process<T, U>(file_list: Vec<PathBuf>, filter: Arc<Filter>, db: &mut T)
+fn process<T, U>(file_list: Vec<PathBuf>, filter: &Arc<Filter>, db: &mut T)
 where
     T: Storage,
     U: Storable + Filterable + for<'a> Deserialize<'a> + Send + 'static,
@@ -192,7 +190,7 @@ where
         }
     }
 
-    info!("Processed {} items", count);
+    info!("Processed {count} items");
 
     for thread in threads {
         thread.join().expect("threads to join");
