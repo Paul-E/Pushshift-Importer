@@ -14,23 +14,23 @@ clap = { version = "4.5", features = ["derive"] }
 flate2 = "1.0"
 serde = { version = "1.0", features = ["derive"]}
 serde_with = "3.14.0"
-serde_json = "1.0"
+serde_json = "1.0.157"
 ahash = "0.8"
 bzip2 = "0.6"
 xz2 = "0.1"
 zstd = "0.14"
-anyhow = "1.0"
+anyhow = "1.0.105"
 num_cpus = "1.0"
 log = { version = "0.4", features = ["kv", "kv_std"] }
 chrono = "0.4"
 fallible-streaming-iterator = "0.1.9"
-structured-logger = "1.0.3"
+structured-logger = "1.0.5"
 uuid = {version = "1.17.0", features = ["default", "serde"]}
 radix_fmt = "1.0.0"
 strum = { version = "0.28", features = ["derive"] }
 
 [dependencies.rusqlite]
-version = "0.41"
+version = "0.43"
 features = ["bundled", "uuid"]
 
 [lints.clippy]
