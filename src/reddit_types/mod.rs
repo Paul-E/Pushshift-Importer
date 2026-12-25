@@ -1,10 +1,11 @@
 pub(crate) mod comment;
 pub(crate) mod submission;
 
+use rusqlite::types::Value as RusqliteValue;
 use serde::{Deserialize, Deserializer, de};
-use strum::IntoStaticStr;
+use strum::Display;
 
-#[derive(Deserialize, Debug, Clone, Copy, IntoStaticStr)]
+#[derive(Deserialize, Debug, Clone, Copy, Display)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum SubredditType {
@@ -16,6 +17,12 @@ pub(crate) enum SubredditType {
     GoldOnly,
     Private,
     EmployeesOnly,
+}
+
+impl From<SubredditType> for RusqliteValue {
+    fn from(value: SubredditType) -> Self {
+        value.to_string().into()
+    }
 }
 
 #[derive(Debug, Clone)]

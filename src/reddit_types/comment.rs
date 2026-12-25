@@ -5,9 +5,10 @@ use crate::{
     storage::{Storable, Storage},
 };
 use anyhow::Result;
+use rusqlite::types::Value as RusqliteValue;
 use serde::Deserialize;
 use serde_with::{DefaultOnError, NoneAsEmptyString, serde_as};
-use strum::IntoStaticStr;
+use strum::Display;
 use uuid::Uuid;
 
 #[serde_as]
@@ -65,13 +66,19 @@ pub struct Comment {
     pub collapsed: bool,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, IntoStaticStr)]
+#[derive(Deserialize, Debug, Clone, Copy, Display)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Distinguished {
     Admin,
     Moderator,
     Special,
+}
+
+impl From<Distinguished> for RusqliteValue {
+    fn from(value: Distinguished) -> Self {
+        value.to_string().into()
+    }
 }
 
 impl Filterable for Comment {

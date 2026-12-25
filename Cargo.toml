@@ -30,7 +30,7 @@ radix_fmt = "1.0.0"
 strum = { version = "0.28", features = ["derive"] }
 
 [dependencies.rusqlite]
-version = "0.43"
+version = "0.44"
 features = ["bundled", "uuid"]
 
 [lints.clippy]

@@ -5,9 +5,10 @@ use crate::{
     storage::{Storable, Storage},
 };
 use anyhow::Result;
+use rusqlite::types::Value as RusqliteValue;
 use serde::Deserialize;
 use serde_with::{DefaultOnError, NoneAsEmptyString, serde_as};
-use strum::IntoStaticStr;
+use strum::Display;
 use uuid::Uuid;
 
 #[serde_as]
@@ -81,7 +82,7 @@ pub struct Submission {
     pub whitelist_status: Option<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, IntoStaticStr)]
+#[derive(Deserialize, Debug, Clone, Copy, Display)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum SuggestedSort {
@@ -95,7 +96,13 @@ pub(crate) enum SuggestedSort {
     Top,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, IntoStaticStr)]
+impl From<SuggestedSort> for RusqliteValue {
+    fn from(value: SuggestedSort) -> Self {
+        value.to_string().into()
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, Display)]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum PostHint {
@@ -111,7 +118,13 @@ pub(crate) enum PostHint {
     Video,
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, IntoStaticStr)]
+impl From<PostHint> for RusqliteValue {
+    fn from(value: PostHint) -> Self {
+        value.to_string().into()
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, Display)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum RemovedByCategory {
@@ -124,6 +137,12 @@ pub(crate) enum RemovedByCategory {
     AntiEvilOps,
     CommunityOps,
     CopyrightTakedown,
+}
+
+impl From<RemovedByCategory> for RusqliteValue {
+    fn from(value: RemovedByCategory) -> Self {
+        value.to_string().into()
+    }
 }
 
 impl Filterable for Submission {

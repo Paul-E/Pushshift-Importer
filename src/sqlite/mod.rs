@@ -2,10 +2,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use log::info;
-use rusqlite::{
-    Connection, OpenFlags, ToSql,
-    types::{ToSqlOutput, Value as OwnedSqliteValue, ValueRef as RefSqliteValue},
-};
+use rusqlite::{Connection, OpenFlags, types::Value as OwnedSqliteValue};
 
 use crate::{
     reddit_types::{comment::Comment, submission::Submission},
@@ -115,65 +112,51 @@ impl Sqlite {
         );
 
         let mut stmt = self.connection.prepare_cached(&sql)?;
-        let mut params = Vec::with_capacity(batch_size);
-        for comment in &self.comment_buffer {
-            let decoded_reddit_id = i64::from_str_radix(&comment.id, 36)?;
-            let decoded_parent_id = comment
-                .parent_id
-                .as_ref()
-                .and_then(|parent_id| i64::from_str_radix(&parent_id.parent_id, 36).ok());
+        let comment_buffer =
+            std::mem::replace(&mut self.comment_buffer, Vec::with_capacity(BATCH_SIZE));
+        let params = comment_buffer
+            .into_iter()
+            .map(|comment| {
+                let decoded_reddit_id = i64::from_str_radix(&comment.id, 36)?;
+                let decoded_parent_id = comment
+                    .parent_id
+                    .as_ref()
+                    .and_then(|parent_id| i64::from_str_radix(&parent_id.parent_id, 36).ok());
 
-            let row_params = [
-                ToSqlOutput::Owned(OwnedSqliteValue::from(decoded_reddit_id)),
-                comment.id.to_sql()?,
-                comment.permalink.to_sql()?,
-                comment.author.to_sql()?,
-                comment.author_premium.to_sql()?,
-                comment.subreddit.to_sql()?,
-                comment.subreddit_id.decoded_parent_id.to_sql()?,
-                ToSqlOutput::Borrowed(comment.subreddit_type.map_or(RefSqliteValue::Null, |ty| {
-                    RefSqliteValue::Text(<&'static str>::from(ty).as_bytes())
-                })),
-                comment.body.to_sql()?,
-                comment.score.to_sql()?,
-                comment.ups.to_sql()?,
-                comment.downs.to_sql()?,
-                comment.created_utc.to_sql()?,
-                comment.edited.to_sql()?,
-                comment.retrieved_on.to_sql()?,
-                ToSqlOutput::Owned(
-                    comment
-                        .parent_id
-                        .as_ref()
-                        .and_then(|parent_id| parent_id.parent_type)
-                        .map_or(OwnedSqliteValue::Null, |ty| {
-                            OwnedSqliteValue::Integer(ty.into())
-                        }),
-                ),
-                ToSqlOutput::Borrowed(
-                    comment
-                        .parent_id
-                        .as_ref()
-                        .map_or(RefSqliteValue::Null, |parent_id| {
-                            RefSqliteValue::Text(parent_id.parent_id.as_bytes())
-                        }),
-                ),
-                ToSqlOutput::Owned(OwnedSqliteValue::from(decoded_parent_id)),
-                ToSqlOutput::Borrowed(comment.distinguished.map_or(
-                    RefSqliteValue::Null,
-                    |distinguished| {
-                        RefSqliteValue::Text(<&'static str>::from(distinguished).as_bytes())
-                    },
-                )),
-                comment.stickied.to_sql()?,
-                comment.parent_is_post.to_sql()?,
-                comment.is_submitter.to_sql()?,
-                comment.archived.to_sql()?,
-                comment.locked.to_sql()?,
-                comment.collapsed.to_sql()?,
-            ];
-            params.push(row_params);
-        }
+                Ok([
+                    OwnedSqliteValue::from(decoded_reddit_id),
+                    OwnedSqliteValue::from(comment.id),
+                    OwnedSqliteValue::from(comment.permalink),
+                    OwnedSqliteValue::from(comment.author),
+                    OwnedSqliteValue::from(comment.author_premium),
+                    OwnedSqliteValue::from(comment.subreddit),
+                    OwnedSqliteValue::from(comment.subreddit_id.decoded_parent_id),
+                    OwnedSqliteValue::from(comment.subreddit_type),
+                    OwnedSqliteValue::from(comment.body),
+                    OwnedSqliteValue::from(comment.score),
+                    OwnedSqliteValue::from(comment.ups),
+                    OwnedSqliteValue::from(comment.downs),
+                    OwnedSqliteValue::from(comment.created_utc),
+                    OwnedSqliteValue::from(comment.edited),
+                    OwnedSqliteValue::from(comment.retrieved_on),
+                    OwnedSqliteValue::from(
+                        comment
+                            .parent_id
+                            .as_ref()
+                            .and_then(|parent_id| parent_id.parent_type),
+                    ),
+                    OwnedSqliteValue::from(comment.parent_id.map(|parent_id| parent_id.parent_id)),
+                    OwnedSqliteValue::from(decoded_parent_id),
+                    OwnedSqliteValue::from(comment.distinguished),
+                    OwnedSqliteValue::from(comment.stickied),
+                    OwnedSqliteValue::from(comment.parent_is_post),
+                    OwnedSqliteValue::from(comment.is_submitter),
+                    OwnedSqliteValue::from(comment.archived),
+                    OwnedSqliteValue::from(comment.locked),
+                    OwnedSqliteValue::from(comment.collapsed),
+                ])
+            })
+            .collect::<Result<Vec<_>>>()?;
 
         stmt.execute(rusqlite::params_from_iter(params.into_iter().flatten()))?;
 
@@ -201,92 +184,74 @@ impl Sqlite {
         );
 
         let mut stmt = self.connection.prepare_cached(&sql)?;
-        let mut params = Vec::with_capacity(batch_size);
+        let submission_buffer =
+            std::mem::replace(&mut self.submission_buffer, Vec::with_capacity(BATCH_SIZE));
 
-        for submission in &self.submission_buffer {
-            let decoded_reddit_id = i64::from_str_radix(&submission.id, 36)?;
+        let params = submission_buffer
+            .into_iter()
+            .map(|submission| {
+                let decoded_reddit_id = i64::from_str_radix(&submission.id, 36)?;
 
-            let row_params = [
-                ToSqlOutput::Owned(OwnedSqliteValue::from(decoded_reddit_id)),
-                submission.id.to_sql()?,
-                submission.author.to_sql()?,
-                submission.author_premium.to_sql()?,
-                submission.title.to_sql()?,
-                submission.subreddit.to_sql()?,
-                ToSqlOutput::Owned(OwnedSqliteValue::from(
-                    submission
-                        .subreddit_id
-                        .as_ref()
-                        .map(|s| s.decoded_parent_id),
-                )),
-                submission.subreddit_subscribers.to_sql()?,
-                submission.selftext.to_sql()?,
-                submission.permalink.to_sql()?,
-                submission.domain.to_sql()?,
-                submission.url.to_sql()?,
-                submission.score.to_sql()?,
-                submission.ups.to_sql()?,
-                submission.downs.to_sql()?,
-                submission.created_utc.to_sql()?,
-                submission.edited_utc.to_sql()?,
-                submission.retrieved_on.to_sql()?,
-                submission.is_self.to_sql()?,
-                submission.over_18.to_sql()?,
-                submission.spoiler.to_sql()?,
-                submission.pinned.to_sql()?,
-                submission.stickied.to_sql()?,
-                submission.num_comments.to_sql()?,
-                submission.num_crossposts.to_sql()?,
-                submission.author_flair_text.to_sql()?,
-                submission.author_flair_template_id.to_sql()?,
-                submission.link_flair_text.to_sql()?,
-                submission.link_flair_template_id.to_sql()?,
-                submission.is_created_from_ads_ui.to_sql()?,
-                submission.is_gallery.to_sql()?,
-                submission.is_video.to_sql()?,
-                submission.is_original_content.to_sql()?,
-                submission.is_reddit_media_domain.to_sql()?,
-                submission.contest_mode.to_sql()?,
-                submission.quarantine.to_sql()?,
-                ToSqlOutput::Borrowed(
-                    submission
-                        .subreddit_type
-                        .map_or(RefSqliteValue::Null, |ty| {
-                            RefSqliteValue::Text(<&'static str>::from(ty).as_bytes())
-                        }),
-                ),
-                ToSqlOutput::Borrowed(
-                    submission
-                        .suggested_sort
-                        .map_or(RefSqliteValue::Null, |sort| {
-                            RefSqliteValue::Text(<&'static str>::from(sort).as_bytes())
-                        }),
-                ),
-                ToSqlOutput::Owned(OwnedSqliteValue::from(
-                    submission
-                        .crosspost_parent
-                        .as_ref()
-                        .map(|id| id.decoded_parent_id),
-                )),
-                ToSqlOutput::Borrowed(submission.post_hint.map_or(RefSqliteValue::Null, |hint| {
-                    RefSqliteValue::Text(<&'static str>::from(hint).as_bytes())
-                })),
-                ToSqlOutput::Borrowed(
-                    submission
-                        .removed_by_category
-                        .map_or(RefSqliteValue::Null, |cat| {
-                            RefSqliteValue::Text(<&'static str>::from(cat).as_bytes())
-                        }),
-                ),
-                submission.locked.to_sql()?,
-            ];
-            params.push(row_params);
-        }
+                Ok([
+                    OwnedSqliteValue::from(decoded_reddit_id),
+                    OwnedSqliteValue::from(submission.id),
+                    OwnedSqliteValue::from(submission.author),
+                    OwnedSqliteValue::from(submission.author_premium),
+                    OwnedSqliteValue::from(submission.title),
+                    OwnedSqliteValue::from(submission.subreddit),
+                    OwnedSqliteValue::from(
+                        submission
+                            .subreddit_id
+                            .as_ref()
+                            .map(|s| s.decoded_parent_id),
+                    ),
+                    OwnedSqliteValue::from(submission.subreddit_subscribers),
+                    OwnedSqliteValue::from(submission.selftext),
+                    OwnedSqliteValue::from(submission.permalink),
+                    OwnedSqliteValue::from(submission.domain),
+                    OwnedSqliteValue::from(submission.url),
+                    OwnedSqliteValue::from(submission.score),
+                    OwnedSqliteValue::from(submission.ups),
+                    OwnedSqliteValue::from(submission.downs),
+                    OwnedSqliteValue::from(submission.created_utc),
+                    OwnedSqliteValue::from(submission.edited_utc),
+                    OwnedSqliteValue::from(submission.retrieved_on),
+                    OwnedSqliteValue::from(submission.is_self),
+                    OwnedSqliteValue::from(submission.over_18),
+                    OwnedSqliteValue::from(submission.spoiler),
+                    OwnedSqliteValue::from(submission.pinned),
+                    OwnedSqliteValue::from(submission.stickied),
+                    OwnedSqliteValue::from(submission.num_comments),
+                    OwnedSqliteValue::from(submission.num_crossposts),
+                    OwnedSqliteValue::from(submission.author_flair_text),
+                    OwnedSqliteValue::from(submission.author_flair_template_id),
+                    OwnedSqliteValue::from(submission.link_flair_text),
+                    OwnedSqliteValue::from(submission.link_flair_template_id),
+                    OwnedSqliteValue::from(submission.is_created_from_ads_ui),
+                    OwnedSqliteValue::from(submission.is_gallery),
+                    OwnedSqliteValue::from(submission.is_video),
+                    OwnedSqliteValue::from(submission.is_original_content),
+                    OwnedSqliteValue::from(submission.is_reddit_media_domain),
+                    OwnedSqliteValue::from(submission.contest_mode),
+                    OwnedSqliteValue::from(submission.quarantine),
+                    OwnedSqliteValue::from(submission.subreddit_type),
+                    OwnedSqliteValue::from(submission.suggested_sort),
+                    OwnedSqliteValue::from(
+                        submission
+                            .crosspost_parent
+                            .as_ref()
+                            .map(|id| id.decoded_parent_id),
+                    ),
+                    OwnedSqliteValue::from(submission.post_hint),
+                    OwnedSqliteValue::from(submission.removed_by_category),
+                    OwnedSqliteValue::from(submission.locked),
+                ])
+            })
+            .collect::<Result<Vec<_>>>()?;
 
         stmt.execute(rusqlite::params_from_iter(params.into_iter().flatten()))?;
 
         self.in_transaction += batch_size;
-        self.submission_buffer.clear();
         Ok(())
     }
 }
